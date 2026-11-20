@@ -1,0 +1,25 @@
+node_modules/
+dist/
+build/
+coverage/
+.next/
+out/
+.expo/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# Expo native dirs are generated (CNG)
+apps/mobile/ios/
+apps/mobile/android/
+apps/mobile/web-build/
+apps/mobile/dist/
+# Prisma generated client
+services/api/src/generated/
+# local volumes
+.data/
+# Next.js (regenerated on every dev/build run)
+next-env.d.ts

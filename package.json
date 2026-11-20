@@ -1,0 +1,52 @@
+{
+  "name": "tripmate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TripMate \u2014 carpooling and bikepooling for daily commuters",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build:packages": "tsc -b packages/types packages/validation packages/shared packages/ui && npm run build:css -w @tripmate/ui",
+    "build": "npm run build:packages && npm run build -w @tripmate/api && npm run build -w @tripmate/admin && npm run build -w @tripmate/website",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:packages && npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "dev:api": "npm run start:dev -w @tripmate/api",
+    "dev:admin": "npm run dev -w @tripmate/admin",
+    "dev:website": "npm run dev -w @tripmate/website",
+    "dev:mobile": "npm run start -w @tripmate/mobile",
+    "db:migrate": "npm run db:migrate -w @tripmate/api",
+    "db:seed": "npm run db:seed -w @tripmate/api",
+    "db:seed:dev": "npm run db:seed:dev -w @tripmate/api",
+    "db:local:init": "infrastructure/scripts/local-postgres.sh init",
+    "db:local:start": "infrastructure/scripts/local-postgres.sh start",
+    "db:local:stop": "infrastructure/scripts/local-postgres.sh stop",
+    "test:db": "npm run test:db -w @tripmate/api"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.2",
+    "@types/node": "^24.0.0"
+  },
+  "packageManager": "npm@11.21.3",
+  "allowScripts": {
+    "@prisma/engines": true,
+    "prisma": true,
+    "esbuild": true,
+    "@scarf/scarf": false
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
+}

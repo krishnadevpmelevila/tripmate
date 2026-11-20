@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+@import '@tripmate/ui/tokens.css';
+
+/* Map TripMate tokens into Tailwind's theme so utilities like bg-primary use the design system. */
+@theme inline {
+  --color-background: var(--tm-color-background);
+  --color-surface: var(--tm-color-surface);
+  --color-muted: var(--tm-color-surface-muted);
+  --color-ink: var(--tm-color-text-primary);
+  --color-ink-2: var(--tm-color-text-secondary);
+  --color-ink-3: var(--tm-color-text-tertiary);
+  --color-line: var(--tm-color-border);
+  --color-line-strong: var(--tm-color-border-strong);
+  --color-primary: var(--tm-color-primary);
+  --color-on-primary: var(--tm-color-on-primary);
+  --color-accent: var(--tm-color-accent);
+  --color-accent-subtle: var(--tm-color-accent-subtle);
+  --color-accent-ink: var(--tm-color-accent-text);
+  --color-success: var(--tm-color-success);
+  --color-success-subtle: var(--tm-color-success-subtle);
+  --color-warning-ink: var(--tm-color-warning-text);
+  --color-warning-subtle: var(--tm-color-warning-subtle);
+  --color-danger-ink: var(--tm-color-danger-text);
+  --color-danger-subtle: var(--tm-color-danger-subtle);
+  --font-sans: var(--font-inter), var(--tm-font-sans);
+  --radius-card: var(--tm-radius-md);
+  --shadow-card: var(--tm-shadow-sm);
+}
+
+body {
+  background: var(--tm-color-surface-muted);
+  color: var(--tm-color-text-primary);
+}
