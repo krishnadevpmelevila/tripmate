@@ -16,6 +16,14 @@ export function toPublicCity(city: City & { policy: CityPolicy | null }): Public
     supportedVehicleTypes: city.supportedVehicleTypes,
     // No policy row means nothing has been cleared: bookings stay disabled.
     bookingMode: city.policy?.bookingMode ?? 'DISABLED',
+    costSharing: city.policy?.costSharingEnabled
+      ? {
+          maxPerKmCar: city.policy.costShareMaxPerKmCar === null ? null : Number(city.policy.costShareMaxPerKmCar),
+          maxPerKmBike: city.policy.costShareMaxPerKmBike === null ? null : Number(city.policy.costShareMaxPerKmBike),
+          roundTo: city.policy.costShareRoundTo,
+        }
+      : null,
+    bikePoolingEnabled: city.policy?.bikePoolingEnabled ?? false,
     center: { lat: city.centerLat, lng: city.centerLng },
     isActive: city.isActive,
   };

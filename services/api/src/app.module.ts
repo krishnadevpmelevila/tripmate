@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { HttpThrottlerGuard } from './common/throttle/http-throttler.guard.js';
 import type { Redis } from 'ioredis';
 import { LoggerModule } from 'nestjs-pino';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard.js';
@@ -21,6 +22,13 @@ import { SessionsModule } from './modules/sessions/sessions.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
 import { VerificationModule } from './modules/verification/verification.module.js';
+import { BookingsModule } from './modules/bookings/bookings.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
+import { GeoModule } from './modules/geo/geo.module.js';
+import { MatchingModule } from './modules/matching/matching.module.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
+import { RidesModule } from './modules/rides/rides.module.js';
+import { TripsModule } from './modules/trips/trips.module.js';
 
 @Module({
   imports: [
@@ -47,10 +55,17 @@ import { VerificationModule } from './modules/verification/verification.module.j
     UsersModule,
     VerificationModule,
     VehiclesModule,
+    RealtimeModule,
+    GeoModule,
+    RidesModule,
+    MatchingModule,
+    ChatModule,
+    BookingsModule,
+    TripsModule,
   ],
   providers: [
     // Order matters: rate limiting runs before authentication.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: HttpThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

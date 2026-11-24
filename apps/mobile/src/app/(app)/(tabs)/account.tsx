@@ -1,9 +1,9 @@
 import { verificationStatusPresentation } from '@tripmate/ui';
 import { useRouter } from 'expo-router';
-import { Car, ChevronRight, HeartHandshake, Settings, ShieldCheck, UserRound } from 'lucide-react-native';
+import { Car, ChevronRight, HeartHandshake, MapPin, Settings, ShieldCheck, UserRound } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Logo } from '@/components/brand/Logo';
-import { Avatar, Banner, Card, Divider, ListRow, Screen, Skeleton, StatusBadge, Text } from '@/components/ui';
+import { Avatar, Card, Divider, ListRow, Screen, Skeleton, StatusBadge, Text } from '@/components/ui';
 import { useMe } from '@/features/me/api';
 import { useVehicles, useVerification } from '@/features/vehicles/api';
 import { nextStepPresentation } from '@/features/vehicles/labels';
@@ -20,8 +20,8 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Account home (M-T5) — the signed-in landing screen until ride search ships in Phase 3. */
-export default function HomeScreen() {
+/** M-T5 — Account: identity, trust, verification and settings. */
+export default function AccountScreen() {
   const router = useRouter();
   const { colors, radius } = useTheme();
   const me = useMe();
@@ -54,7 +54,7 @@ export default function HomeScreen() {
 
       <Card variant="muted" padding={14}>
         <View style={styles.stats}>
-          <Stat value={user.stats.ratingCount ? user.stats.ratingAverage.toFixed(1) : '—'} label={user.stats.ratingCount ? `${user.stats.ratingCount} ratings` : 'No ratings yet'} />
+          <Stat value={user.stats.ratingCount ? user.stats.ratingAverage.toFixed(1) : '—'} label={user.stats.ratingCount ? `${user.stats.ratingCount} ${user.stats.ratingCount === 1 ? 'rating' : 'ratings'}` : 'No ratings yet'} />
           <View style={[styles.sep, { backgroundColor: colors.border }]} />
           <Stat value={`${Math.round(user.stats.reliabilityScore)}%`} label="Reliability" />
           <View style={[styles.sep, { backgroundColor: colors.border }]} />
@@ -62,9 +62,6 @@ export default function HomeScreen() {
         </View>
       </Card>
 
-      <View style={{ marginTop: 16 }}>
-        <Banner tone="info" title="Ride search is on its way" message="Finding and offering rides arrive in the next update. Set up your profile and verification now." />
-      </View>
 
       <Text variant="overline" color="textSecondary" style={styles.section}>
         {offersRides ? 'Driver verification' : 'Verification'}
@@ -109,6 +106,8 @@ export default function HomeScreen() {
           subtitle={vehicles.data ? (vehicles.data.length ? `${vehicles.data.length} added` : 'None added') : undefined}
           onPress={() => router.push('/vehicles')}
         />
+        <Divider inset={64} />
+        <ListRow icon={MapPin} title="Saved places" subtitle="Home, office and more" onPress={() => router.push('/places')} />
         <Divider inset={64} />
         <ListRow icon={HeartHandshake} title="Emergency contacts" subtitle="Alerted if you use SOS" onPress={() => router.push('/emergency-contacts')} />
         <Divider inset={64} />

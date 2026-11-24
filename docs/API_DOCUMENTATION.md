@@ -157,25 +157,115 @@ All routes require `Authorization: Bearer <accessToken>` unless marked **public*
 - **Ride publishing** (Phase 3) requires both.
 - **Expiry:** approved documents past their expiry date become `EXPIRED` in a daily job, which downgrades the vehicle or driver.
 
+## Core mobility (Phase 3)
+
+### Places and routes
+
+These are proxied so the Maps key never ships in the app. They're limited to 90 requests per minute per user.
+
+| Method & path | Purpose |
+|---|---|
+| `GET /v1/places/autocomplete?q=&sessionToken=&lat=&lng=` | Place suggestions (Google Places API (New), biased to India) |
+| `GET /v1/places/:placeId` | Name, address, locality, coordinates |
+| `GET /v1/places/reverse?lat=&lng=` | Label for a GPS point: `{ label: "Near <nearest landmark>", locality }`, or `"Pinned location"` when nothing is within 300 m (Google) / 2 km (dev). Cached per ~110 m |
+| `POST /v1/routes/preview` `{ origin, destination }` | Up to 3 driving routes (polyline, distance, duration). `approximate: true` means the development provider |
+
+### Ride offers (driver)
+
+| Method & path | Purpose |
+|---|---|
+| `POST /v1/ride-offers` | Publish a one-off (`schedule.type = ONE_OFF`, `departureAt`) or weekly (`RECURRING`, `days`, `departureTime` in city time, `startDate`, `endDate?`) ride |
+| `GET /v1/ride-offers` · `GET /v1/ride-offers/:id` | Your rides with upcoming trips |
+| `POST /v1/ride-offers/:id/pause` · `/resume` · `DELETE /v1/ride-offers/:id` | Pausing or ending withdraws unbooked upcoming trips; booked trips stay until the driver cancels them |
+
+Publishing a ride requires all of the following:
+
+- The city is open: `RIDE_SHARING_NOT_OPEN`, or `PILOT_ONLY` for non-pilot members in a pilot city.
+- The driver and the vehicle are approved: `DRIVER_NOT_VERIFIED` / `VEHICLE_NOT_VERIFIED`.
+- Bike pooling is enabled for bike rides: `BIKE_POOLING_UNAVAILABLE`.
+- Seats are within the vehicle's capacity and the city's cap: `TOO_MANY_SEATS`.
+- Pickup radius and detour are within city policy: `OUTSIDE_POLICY`.
+- Both ends are inside a service area: `OUTSIDE_SERVICE_AREA`.
+- Any contribution is within the cost-sharing cap: `COST_SHARING_DISABLED`, or `CONTRIBUTION_ABOVE_CAP` with `details.maxPerSeat`.
+- The trip doesn't overlap the driver's other trips: `TRIP_OVERLAP`.
+
+Weekly rides create trips 14 days ahead; a daily job extends them.
+
+### Search
+
+`POST /v1/search` `{ origin, destination, departAt, flexibilityMinutes?, seats?, vehicleType?, maxWalkMeters? }` returns ranked `MatchResult`s. Each result has:
+
+- a score from 0 to 100, with reasons;
+- pickup and drop-off points, walking distances and ETAs;
+- the contribution for the passenger's share of the route;
+- the driver's public profile;
+- the vehicle, with its registration masked.
+
+The search is saved, and `matchId` is what you book. It is limited to 30 per minute.
+
+Ranking works like this:
+
+1. PostGIS finds trips whose route passes within reach of both points, in the right direction.
+2. Hard filters remove trips where the members have blocked each other, where a same-gender preference isn't met, where verification is missing, where there aren't enough seats, and the passenger's own trips.
+3. Pickups beyond walking distance require a driver detour, which is measured with routing for the top 10 candidates only.
+4. The score uses the city's weights.
+
+### Bookings
+
+| Method & path | Who | Purpose |
+|---|---|---|
+| `POST /v1/bookings` `{ matchId, seats, message? }` | passenger | Request seats (`REQUESTED`). Auto-accepted if the driver chose that |
+| `GET /v1/bookings?when=upcoming\|past` | passenger | Your bookings |
+| `GET /v1/bookings/:id` | passenger or driver | Booking with history; vehicle registration revealed once confirmed |
+| `POST /v1/bookings/:id/accept` · `/reject` | driver | Accepting reserves seats atomically (`409 NO_SEATS_LEFT` if they're gone). With no contribution the booking is confirmed at once |
+| `POST /v1/bookings/:id/confirm` | passenger | Agree to the contribution shown (`ACCEPTED → CONFIRMED`) |
+| `POST /v1/bookings/:id/cancel` `{ reason, note? }` | either | Reasons depend on the role; no-show needs `DRIVER_ARRIVED` plus 5 minutes |
+| `POST /v1/bookings/:id/rating` `{ stars, tags?, comment? }` | either | Once per person, within 7 days of completion |
+
+Member summaries shown to other members (`driver`, `passenger`) carry `ratingAverage: null` until the member has at least **3** ratings. Before that, the average would reveal what one co-traveller gave. `ratingCount` is always present; a member's own `/v1/me` shows their exact average.
+
+Unanswered requests and unconfirmed acceptances expire automatically; expiring an acceptance releases its seats.
+
+### Trips (driver)
+
+| Method & path | Purpose |
+|---|---|
+| `GET /v1/trips?when=` · `GET /v1/trips/:id` | Your trips with passengers and pending requests |
+| `POST /v1/trips/:id/start` | Up to 30 minutes before departure; unanswered requests expire |
+| `POST /v1/trips/:id/bookings/:bookingId/arrived\|picked-up\|dropped-off` | Per-passenger steps |
+| `POST /v1/trips/:id/complete` | Drops off anyone still on board; anyone never picked up is cancelled |
+| `POST /v1/trips/:id/cancel` `{ reason, note? }` | Before the start: every booking is cancelled with the reason, seats are released, passengers are told, and the cancellation is audited |
+| `POST /v1/trips/:id/location` | Driver position while `IN_PROGRESS`; at most one every 3 s (`429`) |
+| `GET /v1/trips/:id/location` | Latest position, for the driver and passengers on an active trip only |
+
+### Chat
+
+| Method & path | Purpose |
+|---|---|
+| `GET /v1/conversations/:id/messages?before=` | Participants only |
+| `POST /v1/conversations/:id/messages` `{ kind: TEXT\|QUICK_REPLY, body }` | 30 per minute. Phone numbers and emails in text are replaced with "[number hidden]" / "[email hidden]". Open from acceptance until 24 h after the trip |
+
+### Realtime (Socket.IO)
+
+The namespace is `/rt`. Connect with `auth: { token: <accessToken> }`; invalid tokens are disconnected.
+
+- Every client joins `user:{id}` automatically.
+- Emit `subscribe` with `{ room: "trip:<id>" | "conversation:<id>" }`. The reply is `{ ok: false }` unless you're a participant.
+
+Server events:
+
+| Event | Delivered to |
+|---|---|
+| `booking.updated` | User |
+| `trip.updated` | User and trip rooms |
+| `trip.location` | Trip room |
+| `message.created` | Conversation room |
+
+Redis carries these events between API instances. Clients re-fetch over REST, which is the source of truth.
+
 ## Planned API surface
 
 Endpoints are listed by the phase that delivers them. Object-level authorisation applies everywhere: users only ever reach their own resources, or resources they participate in.
-
-### Phase 3 — core mobility
-
-```
-GET    /v1/places/autocomplete?q=   | GET /v1/places/:placeId        (proxied, cached, key never on device)
-POST   /v1/routes/preview            { origin, destination }         → alternatives with polyline/distance/duration
-CRUD   /v1/ride-offers               (one-off & recurring)           | POST /v1/ride-offers/:id/pause|resume
-GET    /v1/trips/:id                 | GET /v1/trips/:id/requests (driver)
-POST   /v1/search                    { origin, destination, window, seats, vehicleType } → ranked matches + reasons
-POST   /v1/bookings                  { tripId, matchId, seats, pickup, dropoff, message } → REQUESTED
-POST   /v1/bookings/:id/accept|reject|confirm|cancel
-POST   /v1/trips/:id/arrive|start|stops/:stopId/complete|complete|cancel
-GET    /v1/conversations/:id/messages | POST …/messages
-POST   /v1/bookings/:id/rating
-WS     /rt  (rooms: user:{id}, trip:{id}, conversation:{id})
-```
 
 ### Phase 4 — differentiators
 

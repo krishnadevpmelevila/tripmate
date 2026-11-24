@@ -23,7 +23,7 @@ Versions current as of November 2026.
 
 Each phase ends with: a report of implemented functionality, a file list, test results, documentation updates, a list of known gaps, and the plan for the next phase.
 
-### Phase 1 — Design & foundation ✅ (this phase)
+### Phase 1 — Design & foundation ✅
 
 | # | Deliverable | Done when |
 |---|---|---|
@@ -38,7 +38,7 @@ Each phase ends with: a report of implemented functionality, a file list, test r
 | 1.9 | Admin scaffold + website scaffold on shared tokens | `next build` passes |
 | 1.10 | docker-compose for Postgres/PostGIS, Redis, MinIO, Mailpit; Dockerfile for API | Compose file valid |
 
-### Phase 2 — User management
+### Phase 2 — User management ✅
 
 | # | Deliverable |
 |---|---|
@@ -50,7 +50,7 @@ Each phase ends with: a report of implemented functionality, a file list, test r
 | 2.6 | Mobile: onboarding flow (M-A1…A7), profile, vehicles, verification centre, settings/sessions |
 | 2.7 | Tests: auth flows, rate limits, token reuse detection, object-level authz on vehicles/documents |
 
-### Phase 3 — Core mobility
+### Phase 3 — Core mobility ✅
 
 | # | Deliverable |
 |---|---|
@@ -284,3 +284,101 @@ The integration suite covers:
    - search, results, ride detail, request and booking;
    - the offer wizard, driver requests and active trip;
    - saved places and the location primer.
+
+### Phase 3 report — 2026-11-24
+
+**Platform decision.** The mobile app is a native **Android** app first, with iOS later. The Expo web build is only a development preview. Phase 3 was verified on an Android 15 (API 35) emulator running the native debug build (`expo-dev-client`), not in the browser.
+
+**Implemented**
+
+- **Geo (API):**
+  - Google Routes + Places (New) provider behind `RoutingProvider`/`PlacesProvider`, with Redis caching.
+  - A labelled dev approximation over a Kochi gazetteer; config refuses it outside development.
+  - Place search and details proxy.
+  - Reverse lookup `GET /places/reverse`: the nearest landmark, so a GPS point is published as "Near Aluva Metro Station" and never as "Current location".
+- **Ride offers (API):**
+  - One-off and weekly offers, gated by driver verification and city policy.
+  - Occurrence generation job (two weeks ahead).
+  - Pause, resume and end; unbooked trips are withdrawn.
+- **Matching (API):**
+  - PostGIS candidate SQL (`ST_DWithin`, `ST_LineLocatePoint`) → `scoreMatch` (35/25/20/10/10) → reasons.
+  - Same-gender and policy filters.
+- **Cost sharing:** a policy-capped contribution calculator. Cost sharing is **off by default**; Kochi's rides are free until an admin enables it.
+- **Bookings (API):**
+  - State machine with optimistic versioning, an atomic conditional seat reserve and an event per transition.
+  - Accept, reject, confirm and cancel with reasons.
+  - Expiry job: unanswered requests, and accepted bookings that were never confirmed.
+- **Trips (API):**
+  - Start (up to 30 min early), per-passenger arrived / picked up / dropped off, complete, cancel.
+  - Live location (rate-limited, passengers of that trip only, purged by the retention job).
+  - A trip the driver never starts drops out of "upcoming" after a 60-minute grace period.
+- **Chat:** per-booking conversations; phone numbers and emails redacted server-side; system messages.
+- **Ratings and reliability:**
+  - One rating per side per booking; reliability score.
+  - Other members see an average only after **3 ratings**, so nobody can read back how one co-traveller rated them.
+- **Realtime:** a Socket.IO `/rt` namespace with a Redis adapter; account and trip rooms; booking, trip and chat events.
+- **Mobile (Android):**
+  - Map-first Home (Home / Trips / Account tabs); search; results with match score and reasons; ride detail and request.
+  - Booking detail with live driver position; chat; rating.
+  - Offer wizard (route, schedule, seats & preferences, review); ride and trip management; driver trip screen with foreground location sharing.
+  - Saved places; a location primer before the Android permission prompt.
+
+**Android-specific fixes made during device testing**
+
+1. **Crash on Home without a Maps key:** Google's renderer throws on mount. Keyless builds now draw a tile-free route sketch (`RouteSchematic`), selected via `extra.androidMapsKeyConfigured`.
+2. **Edge-to-edge (Android 15):** the tab bar sat under the gesture bar, and the keyboard covered inputs because `adjustResize` no longer applies. Fixed with safe-area insets and keyboard avoidance built into `Screen` (and the chat composer).
+3. **Current location hung forever** on devices without network location. Fixed with a recent last-known fix first, `High` accuracy for the one-shot request, a 12 s timeout and a clear fallback message.
+4. **The passenger screen didn't switch to live tracking** when the trip started (the booking detail wasn't refreshed on `trip.updated`).
+5. **Smaller fixes:**
+   - The driver pin has its own colour (`mapDriver`).
+   - The location primer only appears when Android hasn't been asked yet.
+   - "Complete trip" now asks for confirmation.
+   - Copy: plurals, "at your destination", "Free for passengers", and consistent am/pm.
+
+**Test results (2026-11-24)**
+
+| Suite | Result |
+|---|---|
+| Unit (packages + API) | 140 passed |
+| API e2e | 13 passed |
+| DB invariants (PostGIS) | 11 passed |
+| API integration, real Postgres + Redis + RustFS | 53 passed |
+| Typecheck, lint | pass |
+| Native Android debug build (Gradle, API 35 emulator) | builds, installs, runs |
+
+The integration suite adds coverage for:
+
+- publish → search → book → accept → confirm;
+- seat contention under concurrency;
+- object-level authorisation on bookings, trips, chat and location;
+- live location rate limits and visibility;
+- a whole trip over Socket.IO;
+- ratings and the public-average threshold;
+- the never-started-trip window.
+
+**Manual check on Android (emulator):**
+
+- **Passenger:** OTP sign-in → search → ride detail → request → accept arriving live → chat both ways (with redaction) → live driver position → arrived / on board / completed → rating.
+- **Driver:** location permission prompt → current location labelled by reverse lookup → offer wizard → publish → start trip → device GPS samples stored every ~5 s → complete.
+
+**Not verified / open**
+
+1. **No Maps key yet:** Google map tiles have never been seen on a device. Set `MAPS_ANDROID_API_KEY` (restricted to `in.tripmate.app` + signing SHA-1) and rebuild. Server routing still uses the dev approximation until `GOOGLE_MAPS_API_KEY` is set.
+2. **Location sharing is foreground-only:** it stops when the driver leaves the app. Background sharing needs a foreground service, `ACCESS_BACKGROUND_LOCATION` and the Play Console location declaration; planned with notifications.
+3. **Not tested on a physical phone, a release build or Play Store signing** (an EAS profile exists).
+4. **Push notifications:** none yet (Phase 5). Updates arrive only while the app is open.
+5. **The worker must run for expiries and recurring trips** (`npm run dev:worker`). Locally it wasn't running before; now documented.
+6. **Format check fails** on 177 files, including Phase 1–2 code (lines wider than the Prettier config). CI doesn't run it. A formatting-only commit is planned so it doesn't mix with feature diffs.
+7. **Still open from Phase 2:**
+   - CI has never run, and its audit gate will fail (see SECURITY.md §3);
+   - no malware scanning of uploads;
+   - Twilio untested live;
+   - `DATA_ENCRYPTION_KEY` not yet in KMS.
+
+**Next: Phase 4 plan (differentiators)**
+
+1. **Daily Commute:** plans for weekday home↔work, a recommendation job reusing the matcher, and a weekly board (M-T2).
+2. **ReturnRide:** linked outbound and return legs with independent status, alternatives for a missing return, and standing requests.
+3. **Commute groups:** memberships, invites, join requests, schedule slots, group chat and history (M-C1…C6).
+4. **BackupMatch:** when a driver cancels or no-shows, open a case, rank alternative rides, and ask the passenger to accept explicitly (never auto-book). Includes an audit trail (M-B1).
+5. **Verification:** Android emulator flows for each, plus integration tests for the cancellation → BackupMatch path.

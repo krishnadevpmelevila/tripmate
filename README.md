@@ -19,7 +19,7 @@ TripMate is a carpooling and bikepooling platform for daily commuters, starting 
 ## Repository
 
 ```
-apps/mobile      Expo (SDK 58) app — Android & iOS (+ web preview)
+apps/mobile      Expo (SDK 58) native app — Android first; iOS later (web build is a dev preview only)
 apps/admin       Next.js 16 admin dashboard            :3001
 apps/website     Next.js 16 public website             :3002
 services/api     NestJS 12 API, Prisma 7 + PostGIS     :3000
@@ -46,11 +46,26 @@ docker compose up -d                 # PostGIS, Redis, RustFS (S3), Mailpit (htt
 cp services/api/.env.example services/api/.env
 npm run db:migrate && npm run db:seed && npm run db:seed:dev
 npm run dev:api        # API + OpenAPI at http://localhost:3000/api/docs
-npm run dev:mobile     # Expo dev server (press w for web)
+npm run dev:worker     # scheduled jobs: request expiry, recurring rides, retention (separate terminal)
+npm run android -w @tripmate/mobile   # builds and installs the Android debug app on an emulator/phone, starts Metro
 # Sign in with +91 90000 00001 (seeded) or 00009 (new) using DEV_TEST_OTP from your .env
 npm run dev:admin      # http://localhost:3001
 npm run dev:website    # http://localhost:3002
 ```
+
+## Android development
+
+The mobile app is a native Android app (iOS is planned later; the Expo web build is only a development preview).
+
+- **Requirements:** the Android SDK (`ANDROID_HOME`, e.g. `~/Android/Sdk`) with an Android 35 **Google APIs** image (needed for Google Maps), and a JDK supported by Gradle 9.
+- **Emulator:** create one with `avdmanager create avd -n tripmate_pixel -k "system-images;android-35;google_apis;x86_64" -d pixel_6`.
+- **Reaching the API:** the emulator reaches your computer as `10.0.2.2`, so set:
+  - `apps/mobile/.env`: `EXPO_PUBLIC_API_URL=http://10.0.2.2:3000`
+  - `services/api/.env`: `S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000` (document uploads)
+- **Physical phone:** use your computer's LAN IP instead of `10.0.2.2`.
+- **Maps:** Google map tiles need `MAPS_ANDROID_API_KEY` when the native app is built (`npm run android` again after setting it). Without a key the app draws a tile-free route sketch instead, because the Google renderer would crash on startup.
+- **Keyboard:** Android 15+ draws edge-to-edge and no longer resizes the window for the keyboard; the shared `Screen` component pads for it, so build forms inside `Screen`.
+- **Release builds:** `eas build --profile preview` produces an installable test APK; `--profile production` produces a Play Store AAB.
 
 ## Quality
 

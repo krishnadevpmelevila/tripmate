@@ -179,6 +179,13 @@ The Redis adapter lets the gateway scale horizontally. Location updates are rate
 
 ### 3.7 Mobile app
 
+**Platform plan:**
+
+- **Android** is the launch platform: React Native/Expo compiled to a native app, distributed through Google Play.
+- **iOS** follows later from the same codebase.
+- **The Expo web build** exists only as a development preview (with an SVG stand-in for the map); it is not a product.
+
+
 ```
 apps/mobile/src/
 ├── app/                 Expo Router routes only (screens + layouts)

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 
@@ -22,16 +22,19 @@ export function Screen({
   const pad = padded ? { paddingHorizontal: layout.screenGutter } : null;
   return (
     <SafeAreaView edges={edges} style={[styles.flex, { backgroundColor: colors[background] }]}>
-      {scroll ? (
-        <ScrollView
-          contentContainerStyle={[pad, styles.scroll]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[styles.flex, pad]}>{children}</View>
-      )}
+      {/* Android 15+ is edge-to-edge, so adjustResize no longer shrinks the window: both platforms pad. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+        {scroll ? (
+          <ScrollView
+            contentContainerStyle={[pad, styles.scroll]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[styles.flex, pad]}>{children}</View>
+        )}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

@@ -30,6 +30,7 @@ export const palette = {
   danger: '#D94F4F',
   dangerText: '#B23B3B',
   dangerSubtle: '#FBE9E9',
+  liveBlue: '#2F6FDE', // live position only; blue reads as "moving vehicle" on any map
 } as const;
 
 export interface ColorScheme {
@@ -66,6 +67,7 @@ export interface ColorScheme {
   mapRouteAlt: string;
   mapPickup: string;
   mapDropoff: string;
+  mapDriver: string;
 }
 
 export const colors: { light: ColorScheme; dark: ColorScheme } = {
@@ -103,6 +105,7 @@ export const colors: { light: ColorScheme; dark: ColorScheme } = {
     mapRouteAlt: palette.grey400,
     mapPickup: palette.lime500,
     mapDropoff: palette.green800,
+    mapDriver: palette.liveBlue,
   },
   dark: {
     background: '#0F1612',
@@ -138,6 +141,7 @@ export const colors: { light: ColorScheme; dark: ColorScheme } = {
     mapRouteAlt: '#5D6A62',
     mapPickup: palette.lime500,
     mapDropoff: '#EEF2EF',
+    mapDriver: '#5B93F0',
   },
 };
 

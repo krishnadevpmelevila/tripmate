@@ -30,6 +30,12 @@ describe('toPublicCity', () => {
     expect(toPublicCity({ ...city, policy: null } as never).bookingMode).toBe('DISABLED');
   });
 
+  it('exposes cost-sharing caps only when cost sharing is on', () => {
+    expect(toPublicCity({ ...city, policy: { bookingMode: 'PILOT', costSharingEnabled: false } } as never).costSharing).toBeNull();
+    const on = toPublicCity({ ...city, policy: { bookingMode: 'PILOT', costSharingEnabled: true, costShareMaxPerKmCar: '8.00', costShareMaxPerKmBike: null, costShareRoundTo: 5 } } as never);
+    expect(on.costSharing).toEqual({ maxPerKmCar: 8, maxPerKmBike: null, roundTo: 5 });
+  });
+
   it('reflects the configured booking mode', () => {
     expect(toPublicCity({ ...city, policy: { bookingMode: 'PILOT' } } as never).bookingMode).toBe(
       'PILOT',

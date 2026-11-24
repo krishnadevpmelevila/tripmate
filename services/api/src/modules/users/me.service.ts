@@ -75,11 +75,9 @@ export class MeService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { rolePreference, preferredLanguage, homeCityId } });
       if (Object.keys(profile).length > 0) {
-        await tx.profile.upsert({
-          where: { userId },
-          create: { userId, firstName: profile.firstName!, ...profile },
-          update: profile,
-        });
+        // Prisma validates both branches of an upsert, so create and update separately.
+        if (existing) await tx.profile.update({ where: { userId }, data: profile });
+        else await tx.profile.create({ data: { userId, ...profile, firstName: profile.firstName! } });
       }
     });
     return this.get(userId);

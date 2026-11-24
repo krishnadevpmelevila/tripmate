@@ -1,7 +1,7 @@
 import { updateMeBody } from '@tripmate/validation';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Banner, Button, Chip, ErrorState, Screen, Skeleton, Text, TextField } from '@/components/ui';
 import { useCities } from '@/features/system/api';
 import { useOnboarding } from '@/lib/store/onboarding';
@@ -37,7 +37,7 @@ export default function ProfileSetupScreen() {
 
   return (
     <Screen scroll>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.body}>
+      <View style={styles.body}>
         <Text variant="overline" color="textSecondary">
           Step 1 of 2
         </Text>
@@ -94,7 +94,7 @@ export default function ProfileSetupScreen() {
             </View>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </View>
       <View style={styles.footer}>
         <Button label="Continue" fullWidth disabled={!draft.firstName.trim() || !draft.homeCitySlug} onPress={next} />
       </View>

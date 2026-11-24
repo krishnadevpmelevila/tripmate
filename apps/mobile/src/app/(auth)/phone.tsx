@@ -2,7 +2,7 @@ import { normaliseIndianPhone, phoneE164 } from '@tripmate/validation';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Phone } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button, IconButton, Screen, Text, TextField } from '@/components/ui';
 import { useRequestOtp } from '@/features/auth/api';
 import { ApiError } from '@/lib/api/client';
@@ -33,7 +33,7 @@ export default function PhoneScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ flex: 1 }}>
         <IconButton icon={ArrowLeft} accessibilityLabel="Back" variant="ghost" onPress={() => router.back()} />
         <View style={styles.body}>
           <Text variant="title1" accessibilityRole="header">
@@ -68,7 +68,7 @@ export default function PhoneScreen() {
             By continuing you agree to TripMate’s Terms and Privacy Policy.
           </Text>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Screen>
   );
 }

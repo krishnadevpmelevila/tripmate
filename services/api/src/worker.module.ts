@@ -12,6 +12,10 @@ import { MAINTENANCE_QUEUE, MaintenanceProcessor, MaintenanceScheduler } from '.
 import { AuditModule } from './modules/audit/audit.service.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { VerificationModule } from './modules/verification/verification.module.js';
+import { BookingsModule } from './modules/bookings/bookings.module.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
+import { RidesModule } from './modules/rides/rides.module.js';
+import { TripsModule } from './modules/trips/trips.module.js';
 
 /** Background worker: BullMQ processors and schedules. Runs as a separate process (dist/worker.js). */
 @Module({
@@ -34,6 +38,11 @@ import { VerificationModule } from './modules/verification/verification.module.j
     BullModule.registerQueue({ name: MAINTENANCE_QUEUE }),
     UsersModule,
     VerificationModule,
+    // The worker has no socket server; realtime pushes from jobs are no-ops (clients re-fetch).
+    RealtimeModule,
+    RidesModule,
+    BookingsModule,
+    TripsModule,
   ],
   providers: [MaintenanceScheduler, MaintenanceProcessor],
 })

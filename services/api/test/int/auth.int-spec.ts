@@ -71,7 +71,7 @@ describe.skipIf(!enabled)('auth (integration)', () => {
       await h.http().post('/api/v1/auth/otp/request').send({ phone, deviceId: 'device-abcdef12' }).expect(202);
       const body = { phone, otp: h.lastCode(phone), device: h.device() };
       const [a, b] = await Promise.all([h.http().post('/api/v1/auth/otp/verify').send(body), h.http().post('/api/v1/auth/otp/verify').send(body)]);
-      expect([a.status, b.status].sort()).toEqual([200, 400]);
+      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 400]);
     });
 
     it('limits codes per number per hour', async () => {
