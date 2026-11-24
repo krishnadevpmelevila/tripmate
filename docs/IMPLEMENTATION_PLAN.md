@@ -196,3 +196,91 @@ Phase reports are appended below as each phase completes.
    - onboarding M-A1…A7 with `expo-secure-store` tokens;
    - profile, vehicles, verification centre, sessions, delete account.
 6. Tests: auth flows, token reuse, rate limits, and object-level authorisation (IDOR) on vehicles, documents and locations.
+
+### Phase 2 report — 2026-11-24
+
+**Implemented**
+
+- **Auth (API):**
+  - Phone OTP: HMAC-hashed, single-use codes; attempt, cooldown and per-number/IP/device limits; fails closed.
+  - Ed25519 access tokens with `kid` rotation.
+  - Rotating refresh tokens with reuse detection (the device session is revoked and audited).
+  - Immediate revocation through a Redis list with a DB fallback.
+  - Device sessions with remote sign-out; sign out / sign out everywhere.
+  - Step-up re-verification for sensitive changes.
+  - Email-based recovery for lost numbers (single-use recovery token; other sessions revoked; email notice).
+  - Redis-backed rate limiting.
+- **Users (API):**
+  - Profile with role, language, city, gender and same-gender preference.
+  - Saved places (address AES-256-GCM encrypted, owner-only).
+  - Emergency contacts (step-up, max 3).
+  - Blocks.
+  - Recovery email with verification.
+  - Account deletion with a 30-day grace period and an anonymisation job. Migration `20261121000000` frees the phone numbers of deleted accounts.
+- **Vehicles & verification (API):**
+  - Vehicle CRUD with normalised, unique registrations and city seat caps.
+  - Document upload through presigned PUTs bound to the SHA-256 and content type, with server checks of size, checksum and magic bytes.
+  - Owner-only download links.
+  - Identity, driver and vehicle status derived from city requirements, plus a `nextStep` for the app.
+  - Reviewer decision service (used by the Phase 5 admin queue).
+  - Daily expiry job.
+- **Infrastructure:**
+  - Crypto, storage (S3/RustFS), SMS (no-op, Twilio REST) and email (no-op, SMTP) services; audit service.
+  - BullMQ worker (`dist/worker.js`) with idempotent daily schedules.
+  - Compose adds RustFS, Mailpit and worker; key generator script.
+  - GitHub Actions CI workflow.
+- **Mobile:**
+  - Welcome, phone and code screens with SMS autofill; two-step onboarding (profile + city, then role).
+  - Route guards by session state; secure token storage; refresh shared by concurrent requests; session restore on launch.
+  - Account home; edit profile; vehicles list, add and detail; verification centre; document upload (camera, photos, PDF; expiry; last 4 digits).
+  - Emergency contacts with step-up; settings for devices, blocked members, recovery email, sign-out and delete account.
+
+**Test results (2026-11-21)**
+
+| Suite | Result |
+|---|---|
+| Unit (packages + API) | 109 passed |
+| API e2e | 13 passed |
+| DB invariants (PostGIS) | 11 passed |
+| API integration, real Postgres + Redis + RustFS | 35 passed |
+| Typecheck, lint | pass |
+| Builds | API, admin, website, mobile web |
+
+The integration suite covers:
+
+- **OTP:** single use under concurrency, lockout, cooldown, rate limits, no enumeration.
+- **Tokens:** rotation, reuse revocation, tampered JWTs, immediate sign-out.
+- **Authorisation:** cross-user access returns 404 for sessions, places, contacts, vehicles, uploads and documents.
+- **Step-up and recovery:** step-up gates; the full recovery flow.
+- **Data at rest:** address encryption.
+- **Documents:** real presigned uploads, with tampered and mislabelled files rejected.
+- **Verification lifecycle:** rejection → approval → expiry.
+- **Deletion:** anonymisation.
+
+**Manual check:** in the web preview, sign-up through onboarding, the account home, adding a vehicle, and step-up + adding an emergency contact all worked against the running API. The worker registered its schedules in Redis. Email codes arrived in Mailpit.
+
+**Not verified / open**
+
+1. **CI has never run**: there is no remote yet. Its dependency-audit step (`--audit-level=high`) **will fail** on two advisories in build tooling (Prisma config / `effect`, Expo / `minimatch`). See SECURITY.md §3. Lowering the gate was blocked by Claude Code's safety checks, so this needs the project owner's decision.
+2. **Document upload from the app** has not been run on a device or through the web file picker; the same API sequence is covered by integration tests. On a phone, set `S3_PUBLIC_ENDPOINT` to the computer's LAN IP. The web preview may also need CORS on the storage server.
+3. **No malware scanning** of uploads (documents stay `scanStatus=PENDING`). Candidates: GuardDuty Malware Protection for S3, or ClamAV in the worker.
+4. **Twilio** is implemented against its documented REST API and unit-tested with a fake transport; not tried with a live account or DLT templates. Production needs a provider decision (Twilio, MSG91…).
+5. **Document expiry reminders** (30/7/1 days) need the notifications module (Phase 5); only the expiry itself is automated.
+6. **Deferred to Phase 3:** saved-place screens, the "Add Home & Work" onboarding step and the location permission primer, since they need place search and maps. The saved-places API exists.
+7. `DATA_ENCRYPTION_KEY` comes from the environment; move it to KMS before launch.
+8. **Profile photos:** the field exists, but there's no upload flow yet; `photoUrl` is always null.
+9. **The web preview keeps tokens in memory** (a reload signs you out) by design. Native builds were not run.
+
+**Next: Phase 3 plan (core mobility)**
+
+1. Geo module: Google Routes/Places/Geocoding behind `RoutingProvider`; Redis cache; a labelled dev approximation; place search proxy.
+2. Ride offers (one-off and recurring), with publishing gated by `canOfferRides` and city booking mode; occurrence generation job.
+3. Matching engine: PostGIS candidate SQL → scoring → routing refinement → reasons; search endpoint.
+4. Cost-sharing calculator (policy-capped).
+5. Bookings: state machine, conditional seat reservation, events, expiry jobs; concurrency tests through the API.
+6. Trip lifecycle and live location (Socket.IO), chat, ratings and reliability.
+7. Mobile:
+   - the map-first tab layout (Home, Commute, Trips, Inbox, Profile);
+   - search, results, ride detail, request and booking;
+   - the offer wizard, driver requests and active trip;
+   - saved places and the location primer.

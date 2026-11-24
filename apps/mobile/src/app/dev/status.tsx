@@ -12,18 +12,16 @@ import {
   StatusBadge,
   Text,
 } from '@/components/ui';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { Database, MapPin, Palette, Server, Zap } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-/**
- * Phase 1 entry screen: brand, plus a live view of the API and city configuration.
- * Replaced by the onboarding flow (M-A1…A7) in Phase 2.
- */
-export default function WelcomeScreen() {
+/** Development-only: live view of the API and city configuration. */
+export default function StatusScreen() {
   const router = useRouter();
   const health = useServiceHealth();
   const cities = useCities();
+  if (!__DEV__) return <Redirect href="/" />;
 
   return (
     <Screen scroll>

@@ -30,7 +30,8 @@
     "db:local:init": "infrastructure/scripts/local-postgres.sh init",
     "db:local:start": "infrastructure/scripts/local-postgres.sh start",
     "db:local:stop": "infrastructure/scripts/local-postgres.sh stop",
-    "test:db": "npm run test:db -w @tripmate/api"
+    "test:db": "npm run test:db -w @tripmate/api",
+    "test:int": "npm run test:int -w @tripmate/api"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
@@ -43,7 +44,8 @@
     "@prisma/engines": true,
     "prisma": true,
     "esbuild": true,
-    "@scarf/scarf": false
+    "@scarf/scarf": false,
+    "msgpackr-extract": false
   },
   "overrides": {
     "react": "19.3.0",

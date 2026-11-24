@@ -6,6 +6,7 @@ Legend:
 
 - **Ph**: delivery phase (see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)).
 - **★**: has a high-fidelity design in [`design/screens.html`](design/screens.html).
+- **✅**: built.
 
 ## A. Mobile application (`apps/mobile/src/app`)
 
@@ -13,13 +14,13 @@ Legend:
 
 | ID | Route | Screen | Key content & actions | Ph |
 |---|---|---|---|---|
-| M-A1 ★ | `/(auth)/welcome` | Welcome | Brand, value props (3), "Continue with phone" | 2 |
-| M-A2 ★ | `/(auth)/phone` | Phone entry | +91 prefix, number input, terms consent text, send OTP | 2 |
-| M-A3 | `/(auth)/otp` | OTP verification | 6-digit input, auto-read (Android SMS Retriever), resend countdown, wrong-code/too-many-attempts states | 2 |
-| M-A4 | `/(auth)/profile-setup` | Profile setup | Name, photo (optional), email (optional), language | 2 |
-| M-A5 | `/(auth)/role` | How will you use TripMate? | Find rides / Offer rides / Both — changeable later | 2 |
-| M-A6 | `/(auth)/places` | Add Home & Work | Saved-location quick setup (skippable) | 2 |
-| M-A7 | `/(auth)/permissions` | Location permission primer | Rationale before the OS prompt; works without permission | 2 |
+| M-A1 ★ ✅ | `/(auth)/welcome` | Welcome | Brand, value props (3), "Continue with phone" | 2 |
+| M-A2 ★ ✅ | `/(auth)/phone` | Phone entry | +91 prefix, number input, terms consent text, send OTP | 2 |
+| M-A3 ✅ | `/(auth)/otp` | OTP verification | 6-digit input, auto-read (Android SMS Retriever), resend countdown, wrong-code/too-many-attempts states | 2 |
+| M-A4 ✅ | `/(auth)/profile-setup` | Profile setup | Name, photo (optional), email (optional), language | 2 |
+| M-A5 ✅ | `/(auth)/role` | How will you use TripMate? | Find rides / Offer rides / Both — changeable later | 2 |
+| M-A6 | `/(auth)/places` | Add Home & Work | Saved-location quick setup (skippable). Moved to Phase 3: needs place search (API for saved places is built) | 3 |
+| M-A7 | `/(auth)/permissions` | Location permission primer | Rationale before the OS prompt; works without permission. Moved to Phase 3 with the map | 3 |
 
 ### A2. Main tabs — `(tabs)` group
 
@@ -29,7 +30,7 @@ Legend:
 | M-T2 ★ | `/(tabs)/commute` | Daily Commute | Weekly board (Mon–Fri × out/return) with per-leg status, recommendations, groups list | 4 |
 | M-T3 | `/(tabs)/trips` | My trips | Segmented: Upcoming / Requests / Past; bookings and offered rides | 3 |
 | M-T4 | `/(tabs)/inbox` | Inbox | Segmented: Messages / Notifications | 3 / 5 |
-| M-T5 | `/(tabs)/profile` | Profile | Avatar, trust badges, rating, reliability, menu to settings, vehicles, verification, safety | 2 |
+| M-T5 ✅ | `/(tabs)/profile` | Profile | Avatar, trust badges, rating, reliability, menu to settings, vehicles, verification, safety | 2 |
 
 ### A3. Search and booking (passenger)
 
@@ -86,19 +87,19 @@ Legend:
 
 | ID | Route | Screen | Ph |
 |---|---|---|---|
-| M-P1 | `/profile/edit` | Edit profile | 2 |
-| M-P2 | `/profile/places` | Saved locations (list, add, edit, delete) | 2 |
-| M-P3 | `/profile/emergency` | Emergency contacts | 2 |
-| M-P4 | `/vehicles` | My vehicles | 2 |
-| M-P5 | `/vehicles/new` | Add vehicle (car/bike, details, seats) | 2 |
-| M-P6 | `/verification` | Verification centre: identity + per-vehicle document checklist with status | 2 |
-| M-P7 | `/verification/upload/[type]` | Document capture/upload (camera or file), expiry date | 2 |
+| M-P1 ✅ | `/profile/edit` | Edit profile | 2 |
+| M-P2 | `/profile/places` | Saved locations (list, add, edit, delete). Moved to Phase 3 (needs place search) | 3 |
+| M-P3 ✅ | `/profile/emergency` | Emergency contacts | 2 |
+| M-P4 ✅ | `/vehicles` | My vehicles | 2 |
+| M-P5 ✅ | `/vehicles/new` | Add vehicle (car/bike, details, seats) | 2 |
+| M-P6 ✅ | `/verification` | Verification centre: identity + per-vehicle document checklist with status | 2 |
+| M-P7 ✅ | `/verification/upload/[type]` | Document capture/upload (camera or file), expiry date | 2 |
 | M-P8 | `/user/[userId]` | Public profile (trust info only, no contact details) | 3 |
-| M-P9 | `/settings` | Settings index | 2 |
+| M-P9 ✅ | `/settings` | Settings index | 2 |
 | M-P10 | `/settings/notifications` | Notification preferences | 5 |
-| M-P11 | `/settings/sessions` | Devices & sessions, sign out others | 2 |
-| M-P12 | `/settings/privacy` | Privacy, blocked users, data export, delete account | 2 |
-| M-P13 | `/settings/delete-account` | Delete account with grace-period explanation | 2 |
+| M-P11 ✅ | `/settings/sessions` | Devices & sessions, sign out others | 2 |
+| M-P12 ✅ | `/settings/privacy` | Privacy, blocked users, data export, delete account | 2 |
+| M-P13 ✅ | `/settings/delete-account` | Delete account with grace-period explanation | 2 |
 
 ### A9. Safety
 
@@ -109,12 +110,17 @@ Legend:
 | M-X3 | `/safety/share/[tripId]` | Share trip link management | 5 |
 | M-X4 | `/safety/centre` | Safety centre: tips, emergency contacts, past reports | 5 |
 
+Phase 2 notes:
+
+- Until ride search ships, M-T5 (account home) is the signed-in landing screen, at `/(app)/`.
+- Phase 2 also added screens for the recovery email (`/settings/email`), blocked members (`/settings/blocked`) and vehicle detail (`/vehicles/[id]`).
+
 ### A10. System
 
 | ID | Route | Screen | Ph |
 |---|---|---|---|
-| M-Z1 | `+not-found` | Not found | 1 |
-| M-Z2 | `/dev/design-system` | Design-system gallery (development builds only) | 1 |
+| M-Z1 ✅ | `+not-found` | Not found | 1 |
+| M-Z2 ✅ | `/dev/design-system` | Design-system gallery (development builds only) | 1 |
 | M-Z3 | (global) | Offline banner, forced-update, maintenance | 6 |
 
 ## B. Admin dashboard (`apps/admin`)

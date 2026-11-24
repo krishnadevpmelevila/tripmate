@@ -6,7 +6,7 @@ export function useServiceHealth() {
   return useQuery({
     queryKey: ['system', 'health'],
     queryFn: ({ signal }) =>
-      apiFetch<HealthResponse>('/api/health/ready', { signal, okStatuses: [503] }),
+      apiFetch<HealthResponse>('/api/health/ready', { signal, okStatuses: [503], auth: false }),
     refetchInterval: 30_000,
   });
 }
@@ -14,7 +14,7 @@ export function useServiceHealth() {
 export function useCities() {
   return useQuery({
     queryKey: ['cities'],
-    queryFn: ({ signal }) => apiFetch<PublicCity[]>('/api/v1/cities', { signal }),
+    queryFn: ({ signal }) => apiFetch<PublicCity[]>('/api/v1/cities', { signal, auth: false }),
     staleTime: 5 * 60_000,
   });
 }

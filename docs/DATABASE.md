@@ -111,6 +111,17 @@ These are proven under concurrency by `test/db/constraints.db-spec.ts`: 10 paral
 
 Combined with the append-only `booking_events`, this gives a complete trail of the cancellation and replacement.
 
+### Account deletion
+
+1. **Request.** `DELETE /v1/me` sets `DELETION_PENDING` and revokes every session.
+2. **Grace period.** After 30 days the worker anonymises the account:
+   - deletes saved places, emergency contacts, device tokens, sessions, blocks and notification preferences;
+   - replaces the profile name with "Deleted user" and clears its personal fields;
+   - releases the phone and email;
+   - sets `DELETED`.
+3. **What is kept.** Trips, bookings, ratings and safety records stay, attributed to the anonymised row.
+4. **Cancelling.** Signing in during the grace period cancels the deletion.
+
 ### Privacy
 
 - `saved_locations` keeps the exact coordinates, which only the owner can read. Other users only ever see `locality`.
@@ -135,7 +146,7 @@ A CHECK constraint forbids enabling payments or commission while bookings are di
 
 | Area | Constraint |
 |---|---|
-| `users.phone` | E.164 regex |
+| `users.phone` | E.164 regex; anonymised (`DELETED`) users hold `deleted:<id>` instead, which frees the number (migration `20261121000000_deleted_user_phone`) |
 | `users.email` | lower-case |
 | `profiles` | rating 0–5, reliability 0–100 |
 | `vehicles` | seat capacity 1–7, and bikes exactly 1 |
@@ -152,8 +163,8 @@ A CHECK constraint forbids enabling payments or commission while bookings are di
 
 | Seed | Command | Contents | Production-safe |
 |---|---|---|---|
-| Reference | `npm run db:seed` | Kochi city, policy (everything disabled), service areas, document requirements. Idempotent | ✅ |
-| Development | `npm run db:seed:dev` | Four `DEV`-prefixed users (+91 90000 0000x), approved drivers and vehicles; switches Kochi to `PILOT` | ❌ Refuses `NODE_ENV=production` and non-local databases |
+| Reference | `npm run db:seed` | Kochi city, policy (everything disabled), service areas, document requirements. Idempotent. Also exported as `seedReference()` and applied by the integration tests | ✅ |
+| Development | `npm run db:seed:dev` | Four `DEV`-prefixed users (+91 90000 00001–4), approved drivers with vehicles and approved document records (no files behind them; storage keys start `dev-seed/`); switches Kochi to `PILOT` | ❌ Refuses `NODE_ENV=production` and non-local databases |
 
 ## 7. Operating notes
 

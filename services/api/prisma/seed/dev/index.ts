@@ -57,11 +57,11 @@ async function main() {
         update: {},
       });
       const reg = `KL07DEV${u.phone.slice(-2)}`;
-      const existing = await prisma.vehicle.findFirst({
+      let vehicle = await prisma.vehicle.findFirst({
         where: { registrationNumber: reg, deletedAt: null },
       });
-      if (!existing) {
-        await prisma.vehicle.create({
+      if (!vehicle) {
+        vehicle = await prisma.vehicle.create({
           data: {
             ownerId: user.id,
             type: u.role === 'BOTH' ? 'BIKE' : 'CAR',
@@ -75,6 +75,36 @@ async function main() {
           },
         });
       }
+      // Approved document records so recomputed statuses match the seeded ones. There are no
+      // files behind them (storage keys start with dev-seed/), so they can't be downloaded.
+      const inAYear = new Date(Date.now() + 365 * 86_400_000);
+      const docs = [
+        { type: 'IDENTITY_AADHAAR', vehicleId: null, expiresAt: null },
+        { type: 'DRIVING_LICENCE', vehicleId: null, expiresAt: inAYear },
+        { type: 'REGISTRATION_CERTIFICATE', vehicleId: vehicle.id, expiresAt: null },
+        { type: 'INSURANCE', vehicleId: vehicle.id, expiresAt: inAYear },
+        { type: 'PUC', vehicleId: vehicle.id, expiresAt: inAYear },
+      ] as const;
+      for (const d of docs) {
+        const storageKey = `dev-seed/${user.id}/${d.type}`;
+        await prisma.document.upsert({
+          where: { storageKey },
+          create: {
+            userId: user.id,
+            vehicleId: d.vehicleId,
+            type: d.type,
+            storageKey,
+            mimeType: 'application/pdf',
+            sizeBytes: 1,
+            sha256: '0'.repeat(64),
+            status: 'APPROVED',
+            reviewedAt: new Date(),
+            expiresAt: d.expiresAt,
+          },
+          update: {},
+        });
+      }
+      await prisma.profile.update({ where: { userId: user.id }, data: { identityStatus: 'APPROVED' } });
     }
   }
   console.log(

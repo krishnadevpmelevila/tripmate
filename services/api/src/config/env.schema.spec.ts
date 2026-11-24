@@ -13,6 +13,12 @@ describe('parseEnv', () => {
     expect(env.CORS_ORIGINS).toEqual([]);
     expect(env.OPENAPI_ENABLED).toBe(true);
     expect(env.ROUTING_PROVIDER).toBe('dev-approx');
+    expect(env.TOKEN_HASH_SECRET).toMatch(/^dev-only/);
+    expect(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64')).toHaveLength(32);
+  });
+
+  it('requires complete Twilio settings when Twilio is selected', () => {
+    expect(() => parseEnv({ ...base, SMS_PROVIDER: 'twilio' })).toThrow(/TWILIO_ACCOUNT_SID/);
   });
 
   it('parses lists and booleans', () => {
@@ -48,6 +54,15 @@ describe('parseEnv', () => {
       NODE_ENV: 'production',
       ROUTING_PROVIDER: 'google',
       GOOGLE_MAPS_API_KEY: 'AIzaTestKey123456',
+      TOKEN_HASH_SECRET: 'x'.repeat(40),
+      DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+      JWT_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----',
+      SMS_PROVIDER: 'twilio',
+      TWILIO_ACCOUNT_SID: 'AC' + 'a'.repeat(32),
+      TWILIO_AUTH_TOKEN: 'b'.repeat(32),
+      TWILIO_MESSAGING_SERVICE_SID: 'MG' + 'c'.repeat(32),
+      EMAIL_PROVIDER: 'smtp',
+      SMTP_URL: 'smtps://user:pass@smtp.example.com:465',
     };
 
     it('accepts a valid production config and disables API docs by default', () => {
@@ -70,6 +85,24 @@ describe('parseEnv', () => {
 
     it('rejects wildcard CORS', () => {
       expect(() => parseEnv({ ...prod, CORS_ORIGINS: '*' })).toThrow(/CORS_ORIGINS/);
+    });
+
+    it('requires real secrets instead of development fallbacks', () => {
+      for (const key of ['TOKEN_HASH_SECRET', 'DATA_ENCRYPTION_KEY', 'JWT_PRIVATE_KEY']) {
+        const { [key]: _omit, ...rest } = prod as Record<string, string>;
+        expect(() => parseEnv(rest)).toThrow(new RegExp(key));
+      }
+    });
+
+    it('rejects no-op messaging providers', () => {
+      expect(() => parseEnv({ ...prod, SMS_PROVIDER: 'noop' })).toThrow(/SMS_PROVIDER/);
+      expect(() => parseEnv({ ...prod, EMAIL_PROVIDER: 'noop' })).toThrow(/EMAIL_PROVIDER/);
+    });
+
+    it('validates the data encryption key length', () => {
+      expect(() => parseEnv({ ...prod, DATA_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') })).toThrow(
+        /DATA_ENCRYPTION_KEY/,
+      );
     });
 
     it('requires a Maps key when Google routing is selected', () => {

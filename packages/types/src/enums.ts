@@ -111,3 +111,12 @@ export type NotificationChannel = keyof typeof NotificationChannel;
 
 export const SafetyReportType = values('USER_REPORT', 'INCIDENT', 'SOS', 'DISPUTE');
 export type SafetyReportType = keyof typeof SafetyReportType;
+
+export const DevicePlatform = values('IOS', 'ANDROID', 'WEB');
+export type DevicePlatform = keyof typeof DevicePlatform;
+
+export const FuelType = values('PETROL', 'DIESEL', 'CNG', 'ELECTRIC', 'HYBRID');
+export type FuelType = keyof typeof FuelType;
+
+export const UserStatus = values('ACTIVE', 'SUSPENDED', 'BANNED', 'DELETION_PENDING', 'DELETED');
+export type UserStatus = keyof typeof UserStatus;

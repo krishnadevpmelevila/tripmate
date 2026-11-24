@@ -15,14 +15,16 @@ The Status column shows what is implemented now (✅) and the phase that deliver
 | Errors | Uniform envelope; stack traces and connection details never returned; DB outage → 503 | ✅ Phase 1 |
 | Logging | Structured JSON; request IDs; redaction of auth headers, cookies, OTPs, tokens, passwords, document numbers; query strings stripped (they can carry coordinates); request bodies never logged | ✅ Phase 1 |
 | Error reporting | Sentry with request bodies, cookies, query strings and user info disabled | ✅ Phase 1 |
-| Rate limiting | Global per-IP limit | ✅ Phase 1 (in-memory) → Phase 2 Redis-backed with per-route buckets |
-| OTP | 6 digits, HMAC-SHA256 hash stored in Redis with a 5-minute TTL, max 5 attempts, resend cooldown, per-phone/IP/device limits, constant-time compare, never logged | Phase 2 |
-| Sessions | 15-minute asymmetric-signed JWT access tokens (`kid` rotation); opaque refresh tokens stored hashed; rotation on every use; reuse ⇒ whole family revoked; device session list and remote logout | Phase 2 |
-| Mobile token storage | `expo-secure-store` (Keychain/Keystore); never AsyncStorage | Phase 2 |
-| AuthZ | Role guard + **object-level checks in services** (owner/participant). Admin RBAC with city scoping | Phase 2 / 5 |
-| Files | Presigned PUT to a private bucket with size/MIME/SHA-256 constraints; server-side magic-byte check and malware scan before review; short-lived signed GET for admins only; DB CHECK on MIME and size | Phase 2 |
-| Sensitive data | App-level AES-256-GCM for street addresses and TOTP secrets (KMS-managed key); disk/database encryption at rest; TLS in transit | Phase 2 |
+| Rate limiting | Redis-backed per-client limits shared across instances (120/min), 20/min on auth routes; fails open only for these general limits | ✅ Phase 2 |
+| OTP | 6 digits from a CSPRNG; stored only as an HMAC bound to purpose + destination, under a hashed key (no phone numbers in Redis); 5-minute TTL; 5 attempts (atomic counter); single use even under concurrent verification; 30 s resend cooldown; 5/hour per number, 30/hour per IP, 10/hour per device; fails closed if Redis is down; never logged (the no-op SMS provider logs only a masked number) | ✅ Phase 2 |
+| Sessions | 15-minute Ed25519 JWT access tokens with `kid` rotation (previous public keys accepted during rotation); opaque refresh tokens stored as HMACs, rotated on every use; reuse ⇒ the device session is revoked and audited; revocation takes effect immediately (Redis revocation list, DB fallback — never fails open); device list and remote sign-out | ✅ Phase 2 |
+| Mobile token storage | Refresh token in `expo-secure-store` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`); access token in memory only; web preview keeps secrets in memory (signed out on reload) | ✅ Phase 2 |
+| AuthZ | Global auth guard (routes are private unless marked public); every user-owned query is scoped by owner, so other people's records return 404. Integration tests cover sessions, saved places, contacts, vehicles, uploads and documents. Admin RBAC with city scoping | ✅ users (Phase 2) / Phase 5 admin |
+| Files | Presigned PUT bound to the exact SHA-256 and content type (store rejects any other bytes); completion checks size, checksum and magic bytes and deletes mismatches; private bucket; 5-minute owner-only download links with `attachment` disposition; DB CHECK on MIME and size. **Malware scanning is not integrated yet** (documents stay `scanStatus=PENDING`) | ✅ Phase 2 (scanning open) |
+| Sensitive data | App-level AES-256-GCM (random IV, auth tag, versioned format) for saved-place addresses; TOTP secrets use the same in Phase 5. Key from `DATA_ENCRYPTION_KEY` (move to KMS before launch); disk/database encryption at rest; TLS in transit | ✅ Phase 2 |
 | Location | Collected only with permission and only during active trips; visible only to trip participants and valid share links; purged after the retention period | Phase 3 / 5 |
+| Step-up | Deleting the account, changing the recovery email and adding/editing emergency contacts require a fresh phone code (10-minute window per device session) | ✅ Phase 2 |
+| Account recovery | Verified email → single-use 15-minute recovery token → verify new number → all other sessions revoked, account email notified; no account enumeration | ✅ Phase 2 |
 | Admin | Separate admin users; argon2id passwords; mandatory TOTP; lockout; httpOnly SameSite=Strict cookies + origin check (CSRF); every sensitive action audited | Phase 5 |
 | Audit | Append-only `audit_logs` and `booking_events` (DB trigger + INSERT/SELECT-only grants) | ✅ schema / Phase 5 usage |
 | Supply chain | Lockfile; npm 11 install-script allow-list (`allowScripts` in package.json: only prisma and esbuild run; telemetry denied); `npm audit` / OSV scan in CI; Dependabot | ✅ allow-list / Phase 6 CI |
@@ -127,10 +129,25 @@ STRIDE-style. Each threat lists the asset, the attack, and the mitigations.
 - **Abuse of the Maps API key:** the key is server-side only, proxied with caching and quotas.
 - **Denial of service via expensive search:** candidate caps, short timeouts and Redis caching.
 
-## 3. Things we never log
+## 3. Open dependency advisories (decision needed)
+
+`npm audit --omit=dev` reports these as of 2026-11-21. CI fails on high-severity advisories, so CI is red until they're resolved or explicitly accepted:
+
+| Advisory | Severity | Path | Assessment |
+|---|---|---|---|
+| ReDoS in `effect` Schema.TemplateLiteral | High | `@prisma/client` → `prisma` → `@prisma/config` → `effect` | Reached only when the Prisma CLI loads `prisma.config.ts` (trusted, repo-controlled input). Not on any request path. npm's only suggested fix is a downgrade to Prisma 6 |
+| ReDoS in `minimatch` < 11.0.1 | Moderate | `expo` → `@expo/fingerprint` | Build-time tooling with repo-controlled globs. npm's suggested fix is a downgrade to Expo 52 |
+
+Options:
+
+1. Wait for patched Prisma 7.x / Expo 58.x releases.
+2. Add `overrides` to force patched transitive versions, then re-test.
+3. Formally accept the risk and switch the CI audit to an allow-list tool such as `audit-ci`.
+
+## 4. Things we never log
 
 OTPs, passwords, access or refresh tokens, cookies, identity document images or numbers, full addresses, precise coordinates from requests, or push tokens.
 
-## 4. Reporting vulnerabilities
+## 5. Reporting vulnerabilities
 
 Until a public security contact exists, report issues privately to the maintainers; do not open public issues.

@@ -5,16 +5,26 @@
 ## Local development
 
 ```bash
-docker compose up -d                       # PostGIS 17 + Redis 7.4 (requires Docker with the compose plugin)
+docker compose up -d                       # PostGIS 17, Redis 7.4, RustFS (S3) :9000, Mailpit :8025
 cp services/api/.env.example services/api/.env
+npm run keys:generate -w @tripmate/api     # optional: paste into .env so sessions survive restarts
 npm run build:packages
 npm run db:migrate && npm run db:seed      # schema + Kochi reference data
 npm run db:seed:dev                        # optional DEV users (local only)
 npm run dev:api                            # http://localhost:3000/api/docs
+npm run start:worker:dev -w @tripmate/api  # background jobs (document expiry, account anonymisation)
 npm run dev:admin                          # http://localhost:3001
 npm run dev:website                        # http://localhost:3002
 npm run dev:mobile                         # Expo; press w for web, or scan with a dev build
 ```
+
+**Signing in locally:**
+
+- No SMS is sent in development (`SMS_PROVIDER=noop`).
+- The numbers in `DEV_TEST_PHONES` sign in with `DEV_TEST_OTP`:
+  - +91 90000 00001–4 are seeded DEV users;
+  - +91 90000 00009 is unseeded, for trying sign-up.
+- Verification emails land in Mailpit at http://localhost:8025.
 
 Without Docker, any PostgreSQL 16+ with the PostGIS 3 extension works. On Debian/Kali:
 
@@ -46,6 +56,7 @@ Mobile: EAS Build → App Store / Play Store; EAS Update for JS-only patches
 |---|---|---|
 | API (and the worker in later phases) | `infrastructure/docker/api.Dockerfile` (`runtime` target) | Built and smoke-tested locally (runs as `node`; ready check passes against PostGIS + Redis). 647 MB — slimming is a Phase 6 task. Not yet built in CI |
 | Migration job | the same Dockerfile, `--target migrate` (runs `prisma migrate deploy`) | Verified locally. Run as a one-off task before each release |
+| Worker | same `runtime` image, command `node dist/worker.js` | Runs BullMQ jobs: daily document expiry (00:15 IST) and account anonymisation (02:30 IST). Schedules are idempotent, so running several workers is safe. Defined in compose (`--profile app`); not yet built and run as a container |
 | Admin, website | Next.js standalone output | Phase 6 |
 
 ## Release process (target)
@@ -58,7 +69,8 @@ Mobile: EAS Build → App Store / Play Store; EAS Update for JS-only patches
 
 ## Production checklist
 
-- `NODE_ENV=production`, `TRUST_PROXY=true`, explicit `CORS_ORIGINS`, `ROUTING_PROVIDER=google`, and no `DEV_*` variables (the API refuses to boot otherwise).
+- `NODE_ENV=production`, `TRUST_PROXY=true`, explicit `CORS_ORIGINS`, `ROUTING_PROVIDER=google`, real `TOKEN_HASH_SECRET` / `DATA_ENCRYPTION_KEY` / `JWT_PRIVATE_KEY`, `SMS_PROVIDER=twilio`, `EMAIL_PROVIDER=smtp`, and no `DEV_*` variables (the API refuses to boot otherwise).
+- Private S3 bucket with Block Public Access, SSE-KMS, and CORS limited to `PUT` from the app (uploads come straight from devices).
 - Run the reference seed once per environment. **Never** run the dev seed; it refuses to anyway.
 - Database grants: the application role has `INSERT, SELECT` only on `audit_logs` and `booking_events`.
 - City policy: keep `booking_mode = DISABLED` until legal sign-off. Enable `PILOT` with an allow-listed cohort first.

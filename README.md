@@ -9,10 +9,10 @@ TripMate is a carpooling and bikepooling platform for daily commuters, starting 
 - **BackupMatch:** alternatives when a driver cancels.
 - Verified drivers and route-aware matching.
 
-> **Status: Phase 1 (design & foundation) complete.**
+> **Status: Phase 2 (user management) complete.**
 >
-> - **What works:** the monorepo, design system, database schema, API foundation (health, cities), and the mobile/admin/website scaffolds.
-> - **Not yet built:** sign-in, rides and bookings (Phase 2 onward). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+> - **What works:** phone sign-in, sessions, profiles, vehicles, and document upload and verification, in the API and the mobile app.
+> - **Not yet built:** ride search, offers and bookings (Phase 3 onward). See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 >
 > Regulated capabilities (public bookings, cost-sharing, payments) are **off by default** per city until legal review.
 
@@ -42,11 +42,12 @@ docs/            Product, architecture, database, API, security docs + screen de
 ```bash
 npx npm@11 install
 npm run build:packages
-docker compose up -d                 # or: npm run db:local:init (no Docker) + redis-server
+docker compose up -d                 # PostGIS, Redis, RustFS (S3), Mailpit (http://localhost:8025)
 cp services/api/.env.example services/api/.env
-npm run db:migrate && npm run db:seed
+npm run db:migrate && npm run db:seed && npm run db:seed:dev
 npm run dev:api        # API + OpenAPI at http://localhost:3000/api/docs
 npm run dev:mobile     # Expo dev server (press w for web)
+# Sign in with +91 90000 00001 (seeded) or 00009 (new) using DEV_TEST_OTP from your .env
 npm run dev:admin      # http://localhost:3001
 npm run dev:website    # http://localhost:3002
 ```
@@ -57,8 +58,9 @@ npm run dev:website    # http://localhost:3002
 npm test                                   # unit tests (packages + API)
 npm run test:e2e -w @tripmate/api          # API HTTP pipeline (no infrastructure needed)
 DATABASE_URL=postgresql://tripmate:tripmate@localhost:5432/tripmate_test npm run db:migrate
-TEST_DATABASE_URL=postgresql://tripmate:tripmate@localhost:5432/tripmate_test \
-  npm run test:db                          # DB invariants on real PostGIS
+export TEST_DATABASE_URL=postgresql://tripmate:tripmate@localhost:5432/tripmate_test
+npm run test:db                            # DB invariants on real PostGIS
+npm run test:int                           # API against real Postgres + Redis + S3 (flushes Redis db 15)
 npm run typecheck
 npm run lint
 ```

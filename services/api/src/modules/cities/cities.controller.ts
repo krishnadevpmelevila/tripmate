@@ -1,10 +1,12 @@
 import { Controller, Get, Header, Param } from '@nestjs/common';
+import { Public } from '../../common/auth/decorators.js';
 import { ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { PublicCity } from '@tripmate/types';
 import { citySlug } from '@tripmate/validation';
 import { CitiesService } from './cities.service.js';
 
 /** Public city configuration — lets clients know where TripMate operates and what is enabled. */
+@Public()
 @ApiTags('cities')
 @Controller('cities')
 export class CitiesController {
